@@ -20,6 +20,9 @@ services:
       - /dev/serial/by-id/usb-Silicon_Labs_slae.sh_cc2652rb_stick_-_slaesh_s_iot_stuff_00_12_4B_00_25_9B_C1_B2-if00-port0:/dev/ttyUSB0
     ports:
       - "8083:8080"
+    # Technitium (host-mode port 53) is only reachable from this bridge via its own gateway
+    dns:
+      - 172.19.0.1
     volumes:
       - /media/cluster/zigbee2mqtt/:/app/data
     environment:
@@ -45,3 +48,11 @@ services:
     network_mode: host
     volumes:
       - /media/cluster/isponsorblocktv:/app/data
+
+networks:
+  default:
+    ipam:
+      config:
+        # Pinned: zigbee2mqtt's dns above relies on this gateway address
+        - subnet: 172.19.0.0/16
+          gateway: 172.19.0.1

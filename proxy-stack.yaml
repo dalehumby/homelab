@@ -58,3 +58,45 @@ services:
           - "node.role==manager"
       labels:
         - "traefik.enable=false"
+
+  technitium:
+    image: technitium/dns-server:latest
+    hostname: technitium
+    ports:
+      # Host mode so Technitium sees real LAN client IPs (ingress mode SNATs
+      # everything to a mesh IP). Containers on this same node can't reach a
+      # host-mode port via the node's LAN IP (hairpin NAT fails), so the
+      # Docker daemon's "dns" is pinned to the docker_gwbridge gateway
+      # instead - see readme.md "Manager node extra setup".
+      - mode: host
+        protocol: udp
+        published: 53
+        target: 53
+      - mode: host
+        protocol: tcp
+        published: 53
+        target: 53
+      - "5380:5380"  # Web console, LAN-only (not routed through Traefik)
+    environment:
+      - TZ=Europe/Stockholm
+      - DNS_SERVER_DOMAIN=technitium.lan
+      - DNS_SERVER_ADMIN_PASSWORD_FILE=/run/secrets/technitium_admin_password
+      # Forwards to upstream over DoH so DNS leaving the LAN is encrypted.
+      # Only applied on first container start; change later via the web console.
+      - DNS_SERVER_FORWARDERS=https://cloudflare-dns.com/dns-query,https://dns.quad9.net/dns-query
+      - DNS_SERVER_FORWARDER_PROTOCOL=Https
+    secrets:
+      - technitium_admin_password
+    volumes:
+      - /media/cluster/technitium:/etc/dns
+      - /media/cluster/technitium/logs:/var/log/technitium/dns
+    deploy:
+      placement:
+        constraints:
+          - "node.role==manager"
+      labels:
+        - "traefik.enable=false"
+
+secrets:
+  technitium_admin_password:
+    external: true

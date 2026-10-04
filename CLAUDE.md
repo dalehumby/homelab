@@ -22,7 +22,7 @@ docker compose up -d        # uses compose.yaml
 | File | Purpose |
 |------|---------|
 | `home-stack.yaml` | IoT/home automation: Mosquitto MQTT, Node-RED, Home Assistant, ESPHome, Homepage, syslog-ng, ConvertX, BentoPDF |
-| `proxy-stack.yaml` | Traefik v3 reverse proxy (TLS via Let's Encrypt HTTP challenge) |
+| `proxy-stack.yaml` | Traefik v3 reverse proxy (TLS via Let's Encrypt HTTP challenge), Technitium DNS server (LAN-wide ad/malware blocking) |
 | `cron-stack.yaml` | Scheduled jobs via `swarm-cronjob`: dynamic DNS update every 5 min, weekly `docker system prune` |
 | `compose.yaml` | Device-dependent services on the Dell host: Zigbee2MQTT, govee2mqtt, iSponsorBlockTV |
 
@@ -35,6 +35,12 @@ Intrusion detection/banning is handled outside this repo by `firewatch` (a separ
 **Traefik TLS**: Uses `mytlschallenge` cert resolver (HTTP-01). HTTP (`web`, port 80) → HTTPS (`websecure`, port 443) redirection is handled by a `catchall-redirect` router in `/media/cluster/traefik/dynamic_conf.yml` (not Traefik's native entrypoint-level redirection — that runs at near-max priority and would override any future router that intentionally needs plain HTTP, e.g. for a TLS-incapable device). Dashboard runs insecurely on port 8080 (internal only).
 
 **Placement**: The Traefik service and `swarm-cronjob` manager are pinned to `node.role==manager`. The prune cron job runs `mode: global` (all nodes).
+
+**DNS (Technitium)**: Also pinned to `node.role==manager`. Publishes port 53 (tcp+udp) in `mode: host` so its client stats/logs show real LAN device IPs (ingress mode SNATs everything to an internal mesh IP — tried Sept 2026, reverted Oct 2026).
+
+Catch: containers on the *same node* cannot reach a host-mode port via the node's LAN IP (`10.0.0.10`) — hairpin NAT fails, DNS times out, and every container on the node (Home Assistant etc.) loses outbound name resolution. Plain `docker run -p` has the same problem. The fix is in `/etc/docker/daemon.json`: `"dns": ["172.18.0.1"]` (the `docker_gwbridge` gateway). Swarm containers (and `network_mode: host` ones) then reach Technitium over a direct host-local route with no NAT. Containers on a *different* bridge can't reach that gateway, so `compose.yaml`'s bridge-networked services set `dns: [172.19.0.1]` (their own bridge gateway, subnet pinned in `compose.yaml`). If `docker_gwbridge` is ever recreated with a different subnet, update the daemon.json address.
+
+The manager node also needs `systemd-resolved`'s stub DNS listener disabled, otherwise port 53 is taken (`address already in use`) — and since `systemd-resolved` starts before `docker.service`, that breaks Technitium on every reboot. The manager host's own DNS deliberately uses public resolvers rather than Technitium, so Docker can always re-pull Technitium's image (Oct 2026 outage: a prune deleted it, and the host could no longer resolve the registry). These steps are all in readme.md's "Manager node extra setup".
 
 ## Homepage
 

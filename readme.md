@@ -9,6 +9,41 @@ Use Docker Swarm (and less ideally, Docker Compose) to manage deployments.
 - `git clone https://github.com/dalehumby/homelab.git`
 - `cd homelab`
 
+### Manager node extra setup
+Whichever node is `node.role==manager` (currently the Dell x86, `homedell`) runs Traefik and Technitium DNS (`proxy-stack.yaml`), and swarm-cronjob (`cron-stack.yaml`).
+
+Technitium needs port 53 free for Docker's swarm routing mesh to bind. Ubuntu's `systemd-resolved` binds its own stub DNS listener to that port by default, so it must be disabled — otherwise Technitium fails to start with "address already in use" on every boot, since `systemd-resolved` always starts before `docker`:
+```bash
+sudo mkdir -p /etc/systemd/resolved.conf.d
+sudo tee /etc/systemd/resolved.conf.d/no-stub.conf <<'EOF'
+[Resolve]
+DNSStubListener=no
+EOF
+sudo systemctl restart systemd-resolved
+sudo ln -sf /run/systemd/resolve/resolv.conf /etc/resolv.conf
+```
+The last line repoints `/etc/resolv.conf` at systemd-resolved's non-stub file instead of the (now disabled) `127.0.0.53` stub.
+
+Technitium publishes port 53 in `mode: host` (to see real client IPs), which containers on the same node can't reach via the node's LAN IP (hairpin NAT fails). Point Docker's embedded DNS at the `docker_gwbridge` gateway instead (check it with `docker network inspect docker_gwbridge`), then restart Docker and redeploy all stacks + compose so containers pick it up:
+```bash
+# merge into existing /etc/docker/daemon.json
+"dns": ["172.18.0.1"]
+sudo systemctl restart docker
+```
+
+The host's own DNS must **not** be Technitium. Otherwise, if Technitium's image is ever missing, Docker can't resolve the registry to re-pull it, and the host can't recover by itself. In `/etc/netplan/00-installer-config.yaml`, ignore the DHCP-provided DNS (which is Technitium) and use public resolvers, then `sudo netplan apply`:
+```yaml
+network:
+  ethernets:
+    enp0s31f6:
+      dhcp4: true
+      dhcp4-overrides:
+        use-dns: false
+      nameservers:
+        addresses: [1.1.1.1, 9.9.9.9]
+  version: 2
+```
+
 ## Directory layout
 Containers assume that all files are available on a mount `/media/cluster`. Each service has its own sub-directory in the cluster directory. (TODO describe network mount / glusterfs)
 
