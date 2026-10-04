@@ -40,13 +40,16 @@ services:
         condition: none
 
   prune:
+    # No --all: mode: global makes this run on every stack deploy, not just on
+    # schedule. Right after a docker restart every swarm container is stopped,
+    # so --all would delete nearly every tagged image - and if Technitium's is
+    # among them, the host can't resolve DNS to re-pull it. Dangling only.
     image: docker
     command:
       - docker
       - system
       - prune
       - --force
-      - --all
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     deploy:
