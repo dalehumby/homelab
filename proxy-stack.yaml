@@ -45,7 +45,7 @@ services:
       - --certificatesresolvers.mytlschallenge.acme.httpchallenge.entrypoint=web
       - --certificatesresolvers.mytlschallenge.acme.storage=/letsencrypt/acme.json
     environment:
-      - TZ=Europe/Stockholm
+      - TZ=Europe/London
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /media/cluster/certs:/letsencrypt
@@ -78,7 +78,7 @@ services:
         target: 53
       - "5380:5380"  # Web console, LAN-only (not routed through Traefik)
     environment:
-      - TZ=Europe/Stockholm
+      - TZ=Europe/London
       - DNS_SERVER_DOMAIN=technitium.lan
       - DNS_SERVER_ADMIN_PASSWORD_FILE=/run/secrets/technitium_admin_password
       # Forwards to upstream over DoH so DNS leaving the LAN is encrypted.

@@ -19,7 +19,7 @@ services:
     ports:
       - "1880:1880"
     environment:
-      - TZ=Europe/Stockholm
+      - TZ=Europe/London
     volumes:
       - /media/cluster/node-red:/data
     deploy:
@@ -84,7 +84,7 @@ services:
     environment:
       - PUID=1000
       - PGID=1000
-      - TZ=Europe/Stockholm
+      - TZ=Europe/London
     volumes:
       - /media/cluster/syslog:/config
       - /media/cluster/syslog/log:/var/log
