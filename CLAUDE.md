@@ -42,6 +42,10 @@ Catch: containers on the *same node* cannot reach a host-mode port via the node'
 
 The manager node also needs `systemd-resolved`'s stub DNS listener disabled, otherwise port 53 is taken (`address already in use`) — and since `systemd-resolved` starts before `docker.service`, that breaks Technitium on every reboot. The manager host's own DNS deliberately uses public resolvers rather than Technitium, so Docker can always re-pull Technitium's image (Oct 2026 outage: a prune deleted it, and the host could no longer resolve the registry). These steps are all in readme.md's "Manager node extra setup".
 
+## MikroTik
+
+The homelab uses MikroTik routers. Before working on anything MikroTik-related (RouterOS config, firewall rules, scripts, the API, or the `firewatch` integration), fetch https://manual.mikrotik.com/llms.txt — MikroTik's agent-oriented documentation index — and follow its links to the relevant pages, rather than relying on memory.
+
 ## Homepage
 
 When adding or removing a service, also update `/media/cluster/homepage/services.yaml` to keep the dashboard in sync. Add entries under the appropriate section with `icon`, `href`, and `description`.
